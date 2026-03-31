@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEURAL_LAB // SUPERVISED VS UNSUPERVISED</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=JetBrains+Mono:wght@300&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sup-color: #00f3ff; /* Supervised Blue */
+            --unsup-color: #ff007a; /* Unsupervised Pink */
+            --bg: #020205;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            background: var(--bg);
+            color: white;
+            font-family: 'JetBrains Mono', monospace;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* Futuristic HUD Layout */
+        .hud-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+            padding-bottom: 10px;
+        }
+
+        h1 { font-family: 'Orbitron'; letter-spacing: 4px; margin: 0; font-size: 1.2rem; }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .chamber {
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .label-tag {
+            position: absolute;
+            top: 60px;
+            padding: 5px 15px;
+            background: rgba(0,0,0,0.8);
+            border: 1px solid;
+            font-family: 'Orbitron';
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+
+        .sup-tag { border-color: var(--sup-color); color: var(--sup-color); }
+        .unsup-tag { border-color: var(--unsup-color); color: var(--unsup-color); }
+
+        canvas { width: 100%; height: 100%; }
+
+        .controls {
+            position: absolute;
+            bottom: 40px;
+            pointer-events: auto;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            background: transparent;
+            border: 1px solid white;
+            color: white;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-size: 0.6rem;
+            transition: 0.3s;
+        }
+
+        .btn:hover { background: white; color: black; }
+
+        .stats-panel {
+            width: 200px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            padding: 10px;
+            font-size: 0.6rem;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hud-overlay">
+        <div class="header">
+            <h1>LEARNING_MODELS_V.2.0</h1>
+            <div>STATUS: SIMULATING_LOGIC</div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+            <div class="stats-panel">
+                [SYSTEM LOG]<br>
+                > Initializing Supervised Regression...<br>
+                > Loading Unsupervised K-Means...<br>
+                > Data injection complete.
+            </div>
+            <div style="text-align: right; font-size: 0.7rem;">
+                COORD_X: <span id="valX">0</span><br>
+                COORD_Y: <span id="valY">0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="chamber" id="supervised-chamber">
+            <div class="label-tag sup-tag">Supervised: Linear Prediction</div>
+            <canvas id="supCanvas"></canvas>
+            <div class="controls">
+                <button class="btn" onclick="resetSupervised()">RESET DATA</button>
+            </div>
+        </div>
+
+        <div class="chamber" id="unsupervised-chamber">
+            <div class="label-tag unsup-tag">Unsupervised: K-Means Clustering</div>
+            <div id="three-container" style="width:100%; height:100%;"></div>
+            <div class="controls">
+                <button class="btn" onclick="triggerClustering()">RE-CLUSTER</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL UTILS ---
+        window.addEventListener('mousemove', (e) => {
+            document.getElementById('valX').innerText = e.clientX;
+            document.getElementById('valY').innerText = e.clientY;
+        });
+
+        // --- SUPERVISED SIMULATION (Linear Regression) ---
+        const supCanvas = document.getElementById('supCanvas');
+        const ctx = supCanvas.getContext('2d');
+        let points = [];
+        
+        function initSupervised() {
+            supCanvas.width = supCanvas.parentElement.clientWidth;
+            supCanvas.height = supCanvas.parentElement.clientHeight;
+            resetSupervised();
+            animateSupervised();
+        }
+
+        function resetSupervised() {
+            points = [];
+            for(let i=0; i<30; i++) {
+                points.push({
+                    x: Math.random() * supCanvas.width,
+                    y: Math.random() * supCanvas.height,
+                    targetY: 0
+                });
+            }
+        }
+
+        function animateSupervised() {
+            ctx.fillStyle = '#020205';
+            ctx.fillRect(0, 0, supCanvas.width, supCanvas.height);
+            
+            // Draw predictive "line of best fit"
+            ctx.strokeStyle = '#00f3ff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, supCanvas.height * 0.8);
+            ctx.lineTo(supCanvas.width, supCanvas.height * 0.2);
+            ctx.stroke();
+
+            // Draw data points and "loss" lines
+            points.forEach(p => {
+                ctx.fillStyle = '#00f3ff';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+                ctx.fill();
+
+                // Dotted line to regression (Visualizing error)
+                ctx.setLineDash([5, 5]);
+                ctx.strokeStyle = 'rgba(0, 243, 255, 0.2)';
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x, (supCanvas.height * 0.8) - (p.x * (supCanvas.height * 0.6 / supCanvas.width)));
+                ctx.stroke();
+                ctx.setLineDash([]);
+            });
+
+            requestAnimationFrame(animateSupervised);
+        }
+
+        // --- UNSUPERVISED SIMULATION (3D Clustering) ---
+        let scene, camera, renderer, particles;
+        const colors = [0xff007a, 0x00f3ff, 0xffffff];
+
+        function initUnsupervised() {
+            const container = document.getElementById('three-container');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 15;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            const geometry = new THREE.BufferGeometry();
+            const posArray = new Float32Array(1500 * 3);
+            for(let i=0; i<1500*3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 20;
+            }
+            geometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 0.05,
+                color: 0xff007a
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+
+            animateUnsupervised();
+        }
+
+        function triggerClustering() {
+            const positions = particles.geometry.attributes.position.array;
+            for (let i = 0; i < positions.length; i += 3) {
+                // Randomly gravitate towards 3 hidden centroids
+                const cluster = Math.floor(Math.random() * 3);
+                const targetX = (cluster - 1) * 5 + (Math.random() - 0.5) * 3;
+                const targetY = (Math.random() - 0.5) * 5;
+                
+                gsap.to(positions, {
+                    duration: 2,
+                    [i]: targetX,
+                    [i+1]: targetY,
+                    ease: "expo.out",
+                    onUpdate: () => particles.geometry.attributes.position.needsUpdate = true
+                });
+            }
+        }
+
+        function animateUnsupervised() {
+            requestAnimationFrame(animateUnsupervised);
+            particles.rotation.y += 0.002;
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            initSupervised();
+            initUnsupervised();
+        };
+    </script>
+</body>
+</html>
